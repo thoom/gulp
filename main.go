@@ -167,6 +167,21 @@ func processRequest(url string, body []byte, headers map[string]string, iteratio
 	handleResponse(resp, time.Since(startTimer).Seconds(), bo)
 }
 
+func displayHeaderValue(name, value string) string {
+	for _, header := range gulpConfig.MaskHeaders {
+		if !strings.EqualFold(name, strings.TrimSpace(header)) {
+			continue
+		}
+		chars := []rune(value)
+		// Keep the ends recognizable only when at least four characters stay hidden.
+		if len(chars) < 12 {
+			return strings.Repeat("x", len(chars))
+		}
+		return string(chars[:4]) + strings.Repeat("x", len(chars)-8) + string(chars[len(chars)-4:])
+	}
+	return value
+}
+
 func printRequest(iteration int, url string, headers map[string][]string, contentLength int64, protocol string, bo *output.BuffOut) {
 	if !*verboseFlag {
 		if iteration > 0 {
@@ -185,7 +200,8 @@ func printRequest(iteration int, url string, headers map[string][]string, conten
 		return
 	}
 
-	//Gross hacks bc I can't figure out how to pull these headers automatically
+	// Add display-only headers without changing the original request.
+	headers = http.Header(headers).Clone()
 	headers["Content-Length"] = []string{strconv.FormatInt(contentLength, 10)}
 	headers["Accept-Encoding"] = []string{"gzip"}
 
@@ -201,8 +217,8 @@ func printRequest(iteration int, url string, headers map[string][]string, conten
 	sort.Strings(mk)
 
 	for _, k := range mk {
-		for _, kk := range headers[k] {
-			block = append(block, strings.ToUpper(k)+": "+kk)
+		for _, value := range headers[k] {
+			block = append(block, strings.ToUpper(k)+": "+displayHeaderValue(k, value))
 		}
 	}
 	bo.PrintBlock(strings.Join(block, "\n"))
@@ -236,7 +252,7 @@ func handleResponse(resp *http.Response, duration float64, bo *output.BuffOut) {
 			isJSON = true
 		}
 		if *verboseFlag {
-			fmt.Fprintln(bo.Out, strings.ToUpper(k)+": "+resp.Header.Get(k))
+			fmt.Fprintln(bo.Out, strings.ToUpper(k)+": "+displayHeaderValue(k, resp.Header.Get(k)))
 		}
 	}
 

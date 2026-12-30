@@ -419,6 +419,47 @@ func TestPrintRequestVerboseRepeat0Headers(t *testing.T) {
 	assert.Equal("\nGET http://test.fake  \n\nPROTOCOL: HTTP 1.1    \nACCEPT-ENCODING: gzip \nCONTENT-LENGTH: 9     \nX-TEST: abc123def     \n\n", b.String())
 }
 
+func TestMaskHeadersInVerboseOutput(t *testing.T) {
+	previous, verbose, statusOnly := gulpConfig, *verboseFlag, *statusCodeOnlyFlag
+	defer func() {
+		gulpConfig, *verboseFlag, *statusCodeOnlyFlag = previous, verbose, statusOnly
+	}()
+	path := t.TempDir() + "/config.yml"
+	if err := os.WriteFile(path, []byte("mask_headers: [x-Secret, Content-Type]"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.LoadConfiguration(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gulpConfig, *verboseFlag, *statusCodeOnlyFlag = cfg, true, false
+
+	var b bytes.Buffer
+	bo := &output.BuffOut{Out: &b, Err: &b}
+	headers := http.Header{"X-Secret": {"abc123456def", "small"}, "X-Secret-Id": {"visible"}}
+	before := headers.Clone()
+	printRequest(0, "http://test.fake", headers, 0, "HTTP/1.1", bo)
+	assert.Contains(t, b.String(), "X-SECRET: abc1xxxx6def")
+	assert.Contains(t, b.String(), "X-SECRET: xxxxx")
+	assert.Contains(t, b.String(), "X-SECRET-ID: visible")
+	assert.NotContains(t, b.String(), "abc123456def")
+	assert.NotContains(t, b.String(), "small")
+	assert.Equal(t, before, headers)
+
+	b.Reset()
+	w := httptest.NewRecorder()
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Secret", "hidden")
+	w.WriteString(`{"id":42}`)
+	resp := w.Result()
+	handleResponse(resp, 0, bo)
+	assert.NotContains(t, b.String(), "application/json")
+	assert.NotContains(t, b.String(), "hidden")
+	assert.Contains(t, b.String(), "X-SECRET: xxxxxx")
+	assert.Contains(t, b.String(), "{\n  \"id\": 42\n}")
+	assert.Equal(t, "application/json", resp.Header.Get("Content-Type"))
+}
+
 func TestCalculateTimeout(t *testing.T) {
 	assert := assert.New(t)
 

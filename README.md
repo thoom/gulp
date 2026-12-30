@@ -157,6 +157,13 @@ Use the `-c` argument to load a different configuration file.
 * __headers__: A map of request headers to be included in all requests. 
 	Individual headers can be overridden using the `-H` argument.
 
+* __mask_headers__: A list of request and response header names to mask in verbose output.
+	Names match case-insensitively, including headers set with `-H`. For example,
+	`mask_headers: [X-Secret-Header, Authorization]` displays `X-Secret-Header: abc123456def`
+	as `X-SECRET-HEADER: abc1xxxx6def`. Values shorter than 12 characters are masked entirely.
+	This only changes the printed headers. Check URLs, bodies and the visible ends of long
+	values before sharing output.
+
 * __display__: How to display responses.
 	If not set, only the response body will be displayed.
 	Allowed values are `verbose` and `status-code-only`.

@@ -11,12 +11,13 @@ import (
 
 // Config contains configuration data
 type Config struct {
-	URL        string            `json:"url"`
-	Headers    map[string]string `json:"headers"`
-	Display    string            `json:"display"`
-	Timeout    string            `json:"timeout"`
-	ClientAuth ClientAuth        `json:"client_auth"`
-	Flags      ConfigFlags       `json:"flags"`
+	URL         string            `json:"url"`
+	Headers     map[string]string `json:"headers"`
+	MaskHeaders []string          `json:"mask_headers"`
+	Display     string            `json:"display"`
+	Timeout     string            `json:"timeout"`
+	ClientAuth  ClientAuth        `json:"client_auth"`
+	Flags       ConfigFlags       `json:"flags"`
 }
 
 // ClientAuth leads to files with PEM-encoded data tied to client cert authentication
